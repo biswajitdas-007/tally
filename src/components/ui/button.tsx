@@ -49,11 +49,24 @@ export interface ButtonProps
   fullWidth?: boolean;
 }
 
-export function Button({ className, variant, size, loading, fullWidth, disabled, children, ...props }: ButtonProps) {
+export function Button({
+  className,
+  variant,
+  size,
+  loading,
+  fullWidth,
+  disabled,
+  focusableWhenDisabled,
+  children,
+  ...props
+}: ButtonProps) {
   return (
     <ButtonPrimitive
       data-slot="button"
       disabled={disabled || loading}
+      // A button that starts loading after a press keeps focus, instead of
+      // dropping it to the page (or out of a dialog) while it's busy.
+      focusableWhenDisabled={focusableWhenDisabled ?? (loading || undefined)}
       aria-busy={loading || undefined}
       className={cn(buttonVariants({ variant, size }), fullWidth && "w-full", className)}
       {...props}

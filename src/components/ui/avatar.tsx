@@ -33,8 +33,9 @@ export function Avatar({
   const photo = person?.photoURL;
   const showPhoto = Boolean(photo) && !broken;
 
+  // A span, not a div: avatars sit inside buttons, which only allow phrasing content.
   return (
-    <div
+    <span
       className={cn(
         "relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full font-semibold text-white",
         ring && "ring-2 ring-[var(--surface)]",
@@ -56,7 +57,7 @@ export function Avatar({
           className="absolute inset-0 block h-full w-full object-cover"
         />
       )}
-    </div>
+    </span>
   );
 }
 
