@@ -2,10 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { motion } from "framer-motion";
-import { Loader2, PartyPopper, Link as LinkIcon } from "lucide-react";
-import { TallyLogo } from "@/components/app/logo";
+import { Loader2, PartyPopper, Link as LinkIcon, UserPlus } from "lucide-react";
 import { GroupIcon } from "@/components/ui/group-icon";
+import { JoinLayout, JoinTile } from "@/components/features/join/join-layout";
 import { GoogleSignInButton } from "@/components/app/google-sign-in-button";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
@@ -61,6 +60,54 @@ function useAutoJoin(id: string, canJoin: boolean): "idle" | "done" {
   return phase;
 }
 
+/** The invite itself: who asked you, to what, and the one button that joins. */
+function InviteDetails({ info }: Readonly<{ info: InviteInfo }>) {
+  return (
+    <>
+      <JoinTile>
+        {info.groupIcon ? (
+          <GroupIcon icon={info.groupIcon} className="size-11" />
+        ) : (
+          <UserPlus className="size-11" strokeWidth={1.7} />
+        )}
+      </JoinTile>
+      <div className="flex flex-col gap-2.5">
+        <h1 className="text-[2rem] leading-[1.12] font-semibold tracking-[-0.035em] text-balance">
+          <span className="text-brand">{info.inviterName}</span> invited you
+          <br />
+          to {info.groupName ?? "Tally"}
+        </h1>
+        <p className="text-base text-text-2">Split expenses and settle up over UPI.</p>
+      </div>
+    </>
+  );
+}
+
+function InviteAction() {
+  return (
+    <>
+      <GoogleSignInButton fullWidth className="h-[58px] text-base font-bold">
+        Continue with Google to join
+      </GoogleSignInButton>
+      <p className="text-center text-[0.8125rem] text-text-2">Secure sign-in with Google — we never see your password.</p>
+    </>
+  );
+}
+
+/** Signed in and accepting: a spinner, then a moment of celebration before we move on. */
+function Joining({ done }: Readonly<{ done: boolean }>) {
+  return (
+    <>
+      <JoinTile>
+        {done ? <PartyPopper className="size-11" strokeWidth={1.7} /> : <Loader2 className="size-10 animate-spin" />}
+      </JoinTile>
+      <p role="status" className="text-lg font-semibold text-text">
+        {done ? "You're in! Taking you there…" : "Joining…"}
+      </p>
+    </>
+  );
+}
+
 export default function JoinPage() {
   const params = useParams<{ id: string }>();
   const id = params.id;
@@ -76,69 +123,39 @@ export default function JoinPage() {
   const phase = useAutoJoin(id, canJoin);
   const joining = canJoin || phase === "done";
 
-  return (
-    <div className="relative flex min-h-dvh flex-col items-center justify-center overflow-hidden bg-bg px-6 pb-[max(var(--safe-bottom),24px)] pt-[max(var(--safe-top),24px)]">
-      <div className="pointer-events-none absolute -top-40 left-1/2 h-80 w-[36rem] -translate-x-1/2 rounded-full bg-brand-soft blur-[90px] opacity-70" />
-      <motion.div initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} className="relative z-10 w-full max-w-sm">
-        <div className="mb-6 flex items-center justify-center gap-2.5">
-          <TallyLogo size={34} />
+  if (info === "loading") {
+    return (
+      <JoinLayout>
+        <p role="status" className="flex items-center gap-2 text-sm text-text-2">
+          <Loader2 className="size-5 animate-spin" aria-hidden /> Loading invite…
+        </p>
+      </JoinLayout>
+    );
+  }
+
+  if (info === "notfound") {
+    return (
+      <JoinLayout
+        action={
+          <Button size="lg" fullWidth onClick={() => router.replace("/")} className="h-[58px] rounded-full text-base font-bold">
+            Go to Tally
+          </Button>
+        }
+      >
+        <JoinTile className="bg-surface-inset text-text-2 shadow-none">
+          <LinkIcon className="size-10" strokeWidth={1.7} />
+        </JoinTile>
+        <div className="flex flex-col gap-2.5">
+          <h1 className="text-[2rem] leading-[1.12] font-semibold tracking-[-0.035em]">Invite not found</h1>
+          <p className="text-base text-text-2">This invite may have expired or already been used.</p>
         </div>
+      </JoinLayout>
+    );
+  }
 
-        {info === "loading" && (
-          <div className="flex flex-col items-center gap-3 py-10 text-text-3">
-            <Loader2 className="h-6 w-6 animate-spin" />
-            <p className="text-sm">Loading invite…</p>
-          </div>
-        )}
-
-        {info === "notfound" && (
-          <div className="rounded-[22px] border border-border bg-surface p-6 text-center shadow-[var(--shadow-md)]">
-            <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-surface-inset text-text-3">
-              <LinkIcon className="h-6 w-6" />
-            </div>
-            <h1 className="font-display text-xl font-bold text-text">Invite not found</h1>
-            <p className="mt-1.5 text-sm text-text-2">This invite may have expired or already been used.</p>
-            <Button className="mt-5" onClick={() => router.replace("/")}>
-              Go to Tally
-            </Button>
-          </div>
-        )}
-
-        {info !== "loading" && info !== "notfound" && (
-          <div className="rounded-[22px] border border-border bg-surface p-6 text-center shadow-[var(--shadow-md)]">
-            {joining ? (
-              <div className="flex flex-col items-center gap-3 py-6">
-                {phase === "done" ? (
-                  <PartyPopper className="h-8 w-8 text-brand" />
-                ) : (
-                  <Loader2 className="h-7 w-7 animate-spin text-brand" />
-                )}
-                <p className="text-sm font-medium text-text-2">
-                  {phase === "done" ? "You're in! Taking you there…" : "Joining…"}
-                </p>
-              </div>
-            ) : (
-              <>
-                {info.groupIcon && (
-                  <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-[16px] bg-brand-soft text-brand-on-soft">
-                    <GroupIcon icon={info.groupIcon} className="size-7" />
-                  </div>
-                )}
-                <p className="text-sm text-text-2">
-                  <span className="font-semibold text-text">{info.inviterName}</span> invited you to
-                </p>
-                <h1 className="mt-0.5 font-display text-2xl font-bold text-text">
-                  {info.groupName ?? "join them on Tally"}
-                </h1>
-                <p className="mt-2 text-sm text-text-2">Split expenses and settle up over UPI.</p>
-                <GoogleSignInButton fullWidth className="mt-6">
-                  Continue with Google to join
-                </GoogleSignInButton>
-              </>
-            )}
-          </div>
-        )}
-      </motion.div>
-    </div>
+  return (
+    <JoinLayout action={joining ? undefined : <InviteAction />}>
+      {joining ? <Joining done={phase === "done"} /> : <InviteDetails info={info} />}
+    </JoinLayout>
   );
 }
