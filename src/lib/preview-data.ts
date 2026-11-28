@@ -96,7 +96,8 @@ export function previewExpenses(now = new Date()): Expense[] {
     expense(null, "Concert tickets", 2400, "fun", ME, [ME, SANA], 5),
     expense(null, "Cab to airport", 560, "travel", ME, [ME, SANA], 12),
     expense(null, "Lunch", 640, "food", KABIR, [ME, KABIR], 8),
-    settle(null, KABIR, ME, 1500, 2),
+    expense(null, "Movie night", 900, "fun", ME, [ME, MEERA], 10),
+    settle(null, MEERA, ME, 450, 2),
   ];
 }
 
