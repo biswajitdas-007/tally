@@ -23,6 +23,73 @@ self.addEventListener("activate", (event) => {
   );
 });
 
+/**
+ * How to look an asset up in the cache. Next's build output is content-hashed,
+ * so a file's name alone pins its contents: those match whatever their query
+ * (a deploy can add a version one), the same way the offline check finds them.
+ */
+function assetLookup(url) {
+  const hashed = new URL(url, self.location.origin).pathname.startsWith("/_next/static/");
+  return hashed ? { ignoreSearch: true } : undefined;
+}
+
+/**
+ * The scripts and stylesheets a cached Next page needs to start: the <script>
+ * and <link> tags plus the chunks named in its inline route data. Left out:
+ * fonts (a missing one falls back to a system font) and `nomodule` scripts
+ * (legacy polyfills that modern browsers never download, so never cached).
+ */
+function pageAssets(html) {
+  const modern = html.replace(/<script\b[^>]*\snomodule(?=[\s=>/])[^>]*>\s*<\/script>/gi, "");
+  const found = modern.match(/\/_next\/static\/[^"'\\\s)?]+\.(?:js|css)(?=["'\\\s?)]|$)/g) || [];
+  return [...new Set(found)];
+}
+
+/**
+ * A page from the cache, freshest first: the runtime cache holds the copy from
+ * the last online visit, the static cache only the one precached at install.
+ */
+async function cachedPage(request) {
+  const runtime = await caches.open(RUNTIME_CACHE);
+  return (await runtime.match(request)) || (await caches.match(request));
+}
+
+/**
+ * A cached page, but only if it can render. A Next page's HTML is just the
+ * app's loading splash until its scripts run, so one missing chunk (say, from
+ * before a deploy) would leave it on the splash for good; then the offline
+ * page is the better answer. Entries that aren't a loaded page (an old cached
+ * error or redirect) never count.
+ */
+async function renderableFromCache(request) {
+  const cached = await cachedPage(request);
+  if (!cached?.ok) return null;
+  // Not a page (a file opened in the tab): nothing to boot, so it renders as it is.
+  if (!(cached.headers.get("content-type") || "").includes("text/html")) return cached;
+  const assets = pageAssets(await cached.clone().text());
+  // Matched the same way the asset handler below serves them: ignoring the query.
+  const present = await Promise.all(assets.map((url) => caches.match(url, { ignoreSearch: true })));
+  return present.every(Boolean) ? cached : null;
+}
+
+/**
+ * Fetches, saving the response for offline use when `keep(res)` says so. The
+ * waitUntil is registered straight away (it can't be added once a response has
+ * gone out), so the worker stays alive until the copy is written.
+ */
+function fetchAndRemember(event, request, keep) {
+  let saved;
+  const network = fetch(request).then((res) => {
+    if (keep(res)) {
+      const copy = res.clone();
+      saved = caches.open(RUNTIME_CACHE).then((c) => c.put(request, copy));
+    }
+    return res;
+  });
+  event.waitUntil(network.then(() => saved, () => undefined));
+  return network;
+}
+
 self.addEventListener("fetch", (event) => {
   const { request } = event;
   if (request.method !== "GET" || new URL(request.url).origin !== self.location.origin) return;
@@ -30,34 +97,21 @@ self.addEventListener("fetch", (event) => {
   // Never cache API calls — data must always be fresh from the server.
   if (new URL(request.url).pathname.startsWith("/api/")) return;
 
-  // Navigations: network-first, fall back to cache, then offline page.
+  // Navigations: network-first; offline, a cached copy only if it can render, else the offline page.
   if (request.mode === "navigate") {
+    // Only keep pages that loaded: a cached error page would be served offline as if it were real.
     event.respondWith(
-      fetch(request)
-        .then((res) => {
-          const copy = res.clone();
-          caches.open(RUNTIME_CACHE).then((c) => c.put(request, copy));
-          return res;
-        })
-        .catch(async () => (await caches.match(request)) || (await caches.match(OFFLINE_URL))),
+      fetchAndRemember(event, request, (res) => res.ok).catch(
+        async () => (await renderableFromCache(request)) || (await caches.match(OFFLINE_URL)),
+      ),
     );
     return;
   }
 
   // Static assets: stale-while-revalidate.
+  const network = fetchAndRemember(event, request, (res) => res.status === 200);
   event.respondWith(
-    caches.match(request).then((cached) => {
-      const network = fetch(request)
-        .then((res) => {
-          if (res && res.status === 200) {
-            const copy = res.clone();
-            caches.open(RUNTIME_CACHE).then((c) => c.put(request, copy));
-          }
-          return res;
-        })
-        .catch(() => cached);
-      return cached || network;
-    }),
+    caches.match(request, assetLookup(request.url)).then((cached) => cached || network.catch(() => undefined)),
   );
 });
 
