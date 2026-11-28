@@ -19,6 +19,21 @@ export function isValidVpa(vpa: string): boolean {
   return VPA_RE.test(vpa.trim());
 }
 
+/**
+ * Whether a UPI ID draft can be saved over `saved`: it has to differ (ignoring
+ * surrounding spaces), and be either empty (removing it) or a valid UPI ID.
+ */
+export function canSaveUpi(draft: string, saved: string): boolean {
+  const value = draft.trim();
+  return value !== saved && (value === "" || isValidVpa(value));
+}
+
+/** Something's typed, and it isn't a UPI ID an app would take. Empty is fine: that clears it. */
+export function isInvalidUpi(draft: string): boolean {
+  const value = draft.trim();
+  return value !== "" && !isValidVpa(value);
+}
+
 export interface UpiPayment {
   /** Payee's VPA — who gets the money. */
   vpa: string;
@@ -37,6 +52,15 @@ const FIELD_MAX = 50;
 const encode = (v: string) => encodeURIComponent(v).replace(/[!'()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
 
 /**
+ * Trims a free-text field to FIELD_MAX characters, counting code points: a
+ * UTF-16 slice can split an emoji in half, and encodeURIComponent throws on
+ * the lone surrogate left behind.
+ */
+function clip(text: string): string {
+  return Array.from(text.trim()).slice(0, FIELD_MAX).join("");
+}
+
+/**
  * Builds the `upi://pay` URI that goes inside a QR, per NPCI's parameters.
  * Returns null when the VPA isn't valid — there is nothing useful to draw
  * without one, and a QR that resolves to a bad address is worse than no QR.
@@ -53,11 +77,11 @@ export function upiPayUri({ vpa, name, amount, note }: UpiPayment): string | nul
   // bare because that is how every UPI QR in the wild writes it — percent-
   // encoding it is technically correct and a gamble on the reader.
   const parts = [`pa=${pa}`];
-  const pn = name?.trim().slice(0, FIELD_MAX);
+  const pn = name && clip(name);
   if (pn) parts.push(`pn=${encode(pn)}`);
   if (typeof amount === "number" && Number.isFinite(amount) && amount > 0) parts.push(`am=${amount.toFixed(2)}`);
   parts.push("cu=INR");
-  const tn = note?.trim().slice(0, FIELD_MAX);
+  const tn = note && clip(note);
   if (tn) parts.push(`tn=${encode(tn)}`);
 
   return `upi://pay?${parts.join("&")}`;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isValidVpa, upiPayUri } from "./upi";
+import { canSaveUpi, isInvalidUpi, isValidVpa, upiPayUri } from "./upi";
 
 const params = (uri: string) => Object.fromEntries(new URLSearchParams(uri.split("?")[1]));
 
@@ -22,6 +22,14 @@ describe("upiPayUri", () => {
     const uri = upiPayUri({ vpa: "rahul@okhdfcbank", name: "Rahul", amount: 1250.5, note: "Goa trip" })!;
     expect(uri.startsWith("upi://pay?")).toBe(true);
     expect(params(uri)).toEqual({ pa: "rahul@okhdfcbank", pn: "Rahul", am: "1250.50", cu: "INR", tn: "Goa trip" });
+  });
+
+  it("never splits an emoji when trimming a long field", () => {
+    // 49 characters, then emoji (each a UTF-16 surrogate pair): a UTF-16 slice at
+    // 50 would keep half of the first one, and encodeURIComponent throws on it.
+    const note = `Tally - ${"x".repeat(41)}😀😀`;
+    const uri = upiPayUri({ vpa: "me@ybl", amount: 10, note })!;
+    expect(params(uri).tn).toBe(`Tally - ${"x".repeat(41)}😀`);
   });
 
   it("always writes the amount to two decimals", () => {
@@ -69,5 +77,30 @@ describe("upiPayUri", () => {
     expect(uri).not.toContain("pn=");
     expect(uri).not.toContain("tn=");
     expect(params(uri)).toEqual({ pa: "me@ybl", cu: "INR" });
+  });
+});
+
+describe("canSaveUpi", () => {
+  it("saves a new valid UPI ID, ignoring surrounding spaces", () => {
+    expect(canSaveUpi("  me@okaxis ", "")).toBe(true);
+    expect(canSaveUpi("me@okaxis", "old@ybl")).toBe(true);
+  });
+
+  it("lets you clear it", () => {
+    expect(canSaveUpi("   ", "old@ybl")).toBe(true);
+  });
+
+  it("won't save something unchanged or invalid", () => {
+    expect(canSaveUpi(" old@ybl ", "old@ybl")).toBe(false);
+    expect(canSaveUpi("", "")).toBe(false);
+    expect(canSaveUpi("not a upi id", "")).toBe(false);
+  });
+});
+
+describe("isInvalidUpi", () => {
+  it("flags only something typed that isn't a UPI ID", () => {
+    expect(isInvalidUpi("name@")).toBe(true);
+    expect(isInvalidUpi(" name@okaxis ")).toBe(false);
+    expect(isInvalidUpi("   ")).toBe(false);
   });
 });

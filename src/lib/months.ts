@@ -1,5 +1,22 @@
 /** Calendar-month helpers shared by Insights and its month picker. */
 
+/** `YYYY-MM` for the month `d` falls in (local time). */
+export function monthKeyOf(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+}
+
+/** "October": the month alone, for "Up from ₹X in October". */
+export function monthName(mKey: string): string {
+  const [y, m] = mKey.split("-").map(Number);
+  return new Date(y, m - 1).toLocaleDateString("en-IN", { month: "long" });
+}
+
+/** "Sept 2026": short enough for a chart's centre. */
+export function shortMonthLabel(mKey: string): string {
+  const [y, m] = mKey.split("-").map(Number);
+  return new Date(y, m - 1).toLocaleDateString("en-IN", { month: "short", year: "numeric" });
+}
+
 export function monthLabel(mKey: string): string {
   const [y, m] = mKey.split("-").map(Number);
   return new Date(y, m - 1).toLocaleDateString("en-IN", { month: "long", year: "numeric" });

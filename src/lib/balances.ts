@@ -1,5 +1,5 @@
 import type { CategoryKey, Expense, ID } from "./types";
-import { monthKey } from "./utils";
+import { monthKey, roundMoney } from "./utils";
 
 /**
  * Model: every expense is fronted by `paidBy` and consumed via `splits`.
@@ -65,17 +65,52 @@ export function mySettleRows(expenses: Expense[], meId: ID): { personId: ID; amo
     if (t.to === meId) map.set(t.from, (map.get(t.from) ?? 0) + t.amount);
     else if (t.from === meId) map.set(t.to, (map.get(t.to) ?? 0) - t.amount);
   }
+  return toRows(map);
+}
+
+/**
+ * Who you'd settle with, from a person → amount map: rounded to the paisa (sums
+ * of paisa amounts drift in floating point, and these become settlements),
+ * dust dropped, biggest owed-to-you first.
+ */
+function toRows(map: Map<ID, number>): { personId: ID; amount: number }[] {
   return [...map.entries()]
-    .map(([personId, amount]) => ({ personId, amount }))
+    .map(([personId, amount]) => ({ personId, amount: roundMoney(amount) }))
     .filter((r) => Math.abs(r.amount) > 0.01)
     .sort((a, b) => b.amount - a.amount);
 }
 
+const shareOf = (e: Expense, personId: ID) =>
+  e.splits.reduce((sum, s) => (s.personId === personId ? sum + s.amount : sum), 0);
+
+/** You paid: everyone else in the split owes you their share. */
+function addTheirShares(e: Expense, meId: ID, add: (id: ID, v: number) => void) {
+  for (const s of e.splits) if (s.personId !== meId) add(s.personId, s.amount);
+}
+
+/**
+ * Your direct (non-group) balances, worked out pair by pair: `+amount` ⇒ they
+ * pay you, `−amount` ⇒ you pay them. Never simplified. Each person only sees
+ * the direct expenses they're part of, so routing one friend's debt through
+ * another would give each of you a different answer, and those two friends
+ * may not even know each other.
+ */
+export function directRows(expenses: Expense[], meId: ID): { personId: ID; amount: number }[] {
+  const map = new Map<ID, number>();
+  const add = (id: ID, v: number) => map.set(id, (map.get(id) ?? 0) + v);
+  for (const e of expenses) {
+    if (e.paidBy === meId) addTheirShares(e, meId, add);
+    else add(e.paidBy, -shareOf(e, meId));
+  }
+  return toRows(map);
+}
+
 /* ---------- scoped balances ---------- *
  * Each group is its own ledger; non-group expenses are the "direct" ledger.
- * Simplification runs *within* a scope, so a group's settle-up is independent
- * of your direct dealings with the same person, and a settlement recorded in
- * one scope only clears that scope. `scopeId === null` means the direct ledger.
+ * A group's balances are simplified *within* the group, so its settle-up is
+ * independent of your direct dealings with the same person, and a settlement
+ * recorded in one scope only clears that scope. The direct ledger is pairwise
+ * (see directRows). `scopeId === null` means the direct ledger.
  */
 
 export type ScopeId = ID | null;
@@ -115,12 +150,13 @@ export function myScopeNet(expenses: Expense[], meId: ID, scopeId: ScopeId): num
   return net;
 }
 
-/** Per-person debts, broken down by scope and simplified within each scope. */
+/** Per-person debts, broken down by scope: simplified within each group, pairwise for direct. */
 export function scopedDebts(expenses: Expense[], meId: ID): PersonDebt[] {
   const byPerson = new Map<ID, ScopeAmount[]>();
   for (const [key, list] of bucketByScope(expenses)) {
     const scopeId: ScopeId = key === DIRECT_KEY ? null : key;
-    for (const row of mySettleRows(list, meId)) {
+    const rows = scopeId === null ? directRows(list, meId) : mySettleRows(list, meId);
+    for (const row of rows) {
       const arr = byPerson.get(row.personId);
       const entry: ScopeAmount = { scopeId, amount: row.amount };
       if (arr) arr.push(entry);

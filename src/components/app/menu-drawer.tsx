@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useScrollLock } from "@/hooks/use-scroll-lock";
-import { usePresence } from "@/hooks/use-presence";
+import { useEffect } from "react";
+import { useMounted } from "@/hooks/use-mounted";
+import { ScrollLock } from "@/components/ui/scroll-lock";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
@@ -43,11 +43,7 @@ export function MenuDrawer() {
   const { logout } = useAuth();
   const { choice, setChoice } = useTheme();
 
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => setMounted(true), []);
-
-  const [present, onExitComplete] = usePresence(open);
-  useScrollLock(present);
+  const mounted = useMounted();
 
   useEffect(() => {
     if (!open) return;
@@ -59,9 +55,10 @@ export function MenuDrawer() {
   if (!mounted) return null;
 
   return createPortal(
-    <AnimatePresence onExitComplete={onExitComplete}>
+    <AnimatePresence>
       {open && (
         <div className="fixed inset-0 z-50 md:hidden" role="dialog" aria-modal="true" aria-label="Menu">
+          <ScrollLock />
           <motion.div
             className="absolute inset-0"
             style={{ background: "var(--scrim)" }}
@@ -109,6 +106,7 @@ export function MenuDrawer() {
                   <span className="text-[0.92rem] font-medium">Appearance</span>
                 </div>
                 <Segmented<ThemeChoice>
+                  aria-label="Theme"
                   value={choice}
                   onChange={setChoice}
                   className="w-full"

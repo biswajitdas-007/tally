@@ -8,7 +8,57 @@ import { CategoryIcon } from "@/components/ui/chip";
 import { useStore, useMyId, usePerson } from "@/store/useStore";
 import { useUI } from "@/store/useUI";
 import { useToast } from "@/components/ui/toast";
-import { formatINR, formatDate, cn } from "@/lib/utils";
+import { formatINR, formatDate } from "@/lib/utils";
+import type { Expense, ID } from "@/lib/types";
+
+/** A settlement: who paid whom, and Undo for whoever recorded it. */
+function SettlementDetail({
+  expense,
+  myId,
+  nameOf,
+  when,
+  addedBy,
+  mine,
+  onUndo,
+}: Readonly<{
+  expense: Expense;
+  myId: ID;
+  nameOf: (id: ID) => string;
+  /** The date, plus the group when there is one. */
+  when: string;
+  addedBy: string;
+  mine: boolean;
+  onUndo: () => void;
+}>) {
+  const payeeId = expense.splits[0]?.personId ?? "";
+  // "You" only ever leads the sentence; as the one paid it's "you".
+  const payee = payeeId === myId ? "you" : nameOf(payeeId);
+  return (
+    <div className="flex flex-col gap-5 pt-1">
+      <div className="flex flex-col items-center gap-2 rounded-[18px] bg-surface-inset py-6">
+        <span className="flex h-12 w-12 items-center justify-center rounded-full bg-positive-soft text-positive">
+          <ArrowLeftRight className="h-6 w-6" />
+        </span>
+        <p className="font-display text-2xl font-bold tnum text-text">{formatINR(expense.amount)}</p>
+        <p className="text-[0.9rem] text-text-2">
+          <span className="font-semibold text-text">{nameOf(expense.paidBy)}</span> paid{" "}
+          <span className="font-semibold text-text">{payee}</span>
+        </p>
+        <p className="text-[0.76rem] text-text-3">
+          {when} · added by {addedBy}
+        </p>
+      </div>
+
+      {mine ? (
+        <Button variant="dangerSoft" size="lg" fullWidth onClick={onUndo}>
+          <Undo2 className="h-4.5 w-4.5" /> Mark as unpaid
+        </Button>
+      ) : (
+        <p className="text-center text-[0.82rem] text-text-3">Only {addedBy} can undo this settlement.</p>
+      )}
+    </div>
+  );
+}
 
 export function ExpenseDetailSheet() {
   const id = useUI((s) => s.detailId);
@@ -29,6 +79,8 @@ export function ExpenseDetailSheet() {
   const nameOf = (pid: string) => (pid === myId ? "You" : people.find((p) => p.id === pid)?.name.split(" ")[0] ?? "Someone");
   const group = groups.find((g) => g.id === expense.groupId);
   const addedBy = expense.createdBy === myId ? "You" : adder?.name ?? "Someone";
+  const date = formatDate(expense.date, true);
+  const when = group ? `${date} · ${group.name}` : date;
 
   function undo() {
     deleteExpense(expense!.id);
@@ -42,34 +94,17 @@ export function ExpenseDetailSheet() {
   }
 
   if (expense.isSettlement) {
-    const payer = nameOf(expense.paidBy);
-    const payee = nameOf(expense.splits[0]?.personId ?? "");
     return (
       <Sheet open={Boolean(id)} onClose={close} title="Settlement">
-        <div className="flex flex-col gap-5 pt-1">
-          <div className="flex flex-col items-center gap-2 rounded-[18px] bg-surface-inset py-6">
-            <span className="flex h-12 w-12 items-center justify-center rounded-full bg-positive-soft text-positive">
-              <ArrowLeftRight className="h-6 w-6" />
-            </span>
-            <p className="font-display text-2xl font-bold tnum text-text">{formatINR(expense.amount)}</p>
-            <p className="text-[0.9rem] text-text-2">
-              <span className="font-semibold text-text">{payer}</span> paid{" "}
-              <span className="font-semibold text-text">{payee}</span>
-            </p>
-            <p className="text-[0.76rem] text-text-3">
-              {formatDate(expense.date, true)}
-              {group ? ` · ${group.name}` : ""} · added by {addedBy}
-            </p>
-          </div>
-
-          {mine ? (
-            <Button variant="dangerSoft" size="lg" fullWidth onClick={undo}>
-              <Undo2 className="h-4.5 w-4.5" /> Mark as unpaid
-            </Button>
-          ) : (
-            <p className="text-center text-[0.82rem] text-text-3">Only {addedBy} can undo this settlement.</p>
-          )}
-        </div>
+        <SettlementDetail
+          expense={expense}
+          myId={myId}
+          nameOf={nameOf}
+          when={when}
+          addedBy={addedBy}
+          mine={mine}
+          onUndo={undo}
+        />
       </Sheet>
     );
   }
@@ -81,10 +116,7 @@ export function ExpenseDetailSheet() {
           <CategoryIcon category={expense.category} size={48} />
           <div className="min-w-0 flex-1">
             <p className="truncate font-display text-lg font-bold text-text">{expense.description}</p>
-            <p className="text-[0.78rem] text-text-3">
-              {formatDate(expense.date, true)}
-              {group ? ` · ${group.name}` : ""}
-            </p>
+            <p className="text-[0.78rem] text-text-3">{when}</p>
           </div>
           <p className="tnum font-display text-xl font-bold text-text">{formatINR(expense.amount)}</p>
         </div>
@@ -129,7 +161,7 @@ export function ExpenseDetailSheet() {
             </Button>
           </div>
         ) : (
-          <p className={cn("text-center text-[0.82rem] text-text-3")}>Added by {addedBy} — only they can edit or delete it.</p>
+          <p className="text-center text-[0.82rem] text-text-3">Added by {addedBy} — only they can edit or delete it.</p>
         )}
       </div>
     </Sheet>
