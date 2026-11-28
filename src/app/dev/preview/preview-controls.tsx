@@ -17,8 +17,10 @@ const SCREENS = [
   { href: "/activity", label: "Activity" },
   { href: "/analytics", label: "Insights" },
   { href: "/account", label: "Account" },
-  { href: "/offline", label: "Offline" },
 ];
+
+/** The service worker's offline page: a static file, so it's a plain link rather than a client route. */
+const OFFLINE_PAGE = "/offline.html";
 
 const THEMES: { value: ThemeChoice; label: string; icon: typeof Sun }[] = [
   { value: "light", label: "Light", icon: Sun },
@@ -102,6 +104,9 @@ export function PreviewControls() {
                 {s.label}
               </Link>
             ))}
+            <a href={OFFLINE_PAGE} className={buttonVariants({ variant: "secondary", size: "sm" })}>
+              Offline
+            </a>
           </div>
         </section>
       )}
