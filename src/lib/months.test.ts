@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clampMonth, monthFromParam } from "./months";
+import { clampMonth, monthFromParam, monthKeyOf, monthName, shortMonthLabel } from "./months";
 
 
 describe("monthFromParam", () => {
@@ -47,5 +47,24 @@ describe("clampMonth", () => {
 
   it("rolls the year over going backwards", () => {
     expect(clampMonth(new Date(2026, -1, 1), NOW_C)).toEqual(new Date(2025, 11, 1));
+  });
+});
+
+describe("monthKeyOf", () => {
+  it("is the local YYYY-MM", () => {
+    expect(monthKeyOf(new Date(2026, 0, 31))).toBe("2026-01");
+    expect(monthKeyOf(new Date(2026, 10, 1))).toBe("2026-11");
+  });
+});
+
+describe("shortMonthLabel", () => {
+  it("abbreviates the month and keeps the year", () => {
+    expect(shortMonthLabel("2026-09")).toMatch(/^Sep\w* 2026$/);
+  });
+});
+
+describe("monthName", () => {
+  it("is the month alone", () => {
+    expect(monthName("2026-10")).toBe("October");
   });
 });
