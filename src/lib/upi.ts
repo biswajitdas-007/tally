@@ -19,6 +19,21 @@ export function isValidVpa(vpa: string): boolean {
   return VPA_RE.test(vpa.trim());
 }
 
+/**
+ * Whether a UPI ID draft can be saved over `saved`: it has to differ (ignoring
+ * surrounding spaces), and be either empty (removing it) or a valid UPI ID.
+ */
+export function canSaveUpi(draft: string, saved: string): boolean {
+  const value = draft.trim();
+  return value !== saved && (value === "" || isValidVpa(value));
+}
+
+/** Something's typed, and it isn't a UPI ID an app would take. Empty is fine: that clears it. */
+export function isInvalidUpi(draft: string): boolean {
+  const value = draft.trim();
+  return value !== "" && !isValidVpa(value);
+}
+
 export interface UpiPayment {
   /** Payee's VPA — who gets the money. */
   vpa: string;
