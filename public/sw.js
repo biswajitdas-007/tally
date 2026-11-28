@@ -40,9 +40,11 @@ function assetLookup(url) {
  * (legacy polyfills that modern browsers never download, so never cached).
  */
 function pageAssets(html) {
-  const modern = html.replace(/<script\b[^>]*\snomodule(?=[\s=>/])[^>]*>\s*<\/script>/gi, "");
-  const found = modern.match(/\/_next\/static\/[^"'\\\s)?]+\.(?:js|css)(?=["'\\\s?)]|$)/g) || [];
-  return [...new Set(found)];
+  const assetsIn = (text) => text.match(/\/_next\/static\/[^"'\\\s)?]+\.(?:js|css)(?=["'\\\s?)]|$)/g) || [];
+  // The HTML is only read here, never rendered: list the legacy scripts and leave them out.
+  const legacyTags = html.match(/<script\b[^>]*\snomodule(?=[\s=>/])[^>]*>/gi) || [];
+  const legacy = new Set(legacyTags.flatMap(assetsIn));
+  return [...new Set(assetsIn(html))].filter((url) => !legacy.has(url));
 }
 
 /**
