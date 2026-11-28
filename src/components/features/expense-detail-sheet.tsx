@@ -43,7 +43,8 @@ export function ExpenseDetailSheet() {
 
   if (expense.isSettlement) {
     const payer = nameOf(expense.paidBy);
-    const payee = nameOf(expense.splits[0]?.personId ?? "");
+    const payeeId = expense.splits[0]?.personId ?? "";
+    const payee = payeeId === myId ? "you" : nameOf(payeeId);
     return (
       <Sheet open={Boolean(id)} onClose={close} title="Settlement">
         <div className="flex flex-col gap-5 pt-1">

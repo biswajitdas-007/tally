@@ -5,16 +5,14 @@ import { useParams, useRouter } from "next/navigation";
 import { Receipt } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { EmptyState } from "@/components/ui/empty-state";
-import { GroupBalanceCard, GroupBalances, GroupExpenses, GroupHeader } from "@/components/features/group-detail";
+import { GroupBalanceCard, GroupBalances, GroupHeader } from "@/components/features/group-detail";
+import { LedgerExpenses, LedgerTabs } from "@/components/features/ledger-detail";
 import { useGroupSummary } from "@/hooks/use-group-summary";
 import { useStore, useMyId } from "@/store/useStore";
 import { useUI } from "@/store/useUI";
 import { mySettleRows, simplifiedPlan, type Transfer } from "@/lib/balances";
 import type { Group } from "@/lib/types";
-
-const TAB = "rounded-full";
 
 function GroupNotFound() {
   const router = useRouter();
@@ -64,20 +62,17 @@ function GroupDetail({ group }: Readonly<{ group: Group }>) {
       />
       <GroupBalanceCard net={net} onInvite={() => openInvite(group.id)} onAdd={() => openAdd(group.id)} />
 
-      <Tabs defaultValue="expenses">
-        <TabsList aria-label="Group view" className="w-full rounded-full p-1">
-          <TabsTrigger value="expenses" className={TAB}>
-            Expenses ({groupExpenses.length})
-          </TabsTrigger>
-          <TabsTrigger value="balances" className={TAB}>
-            Balances
-          </TabsTrigger>
-        </TabsList>
-
-        <TabsContent value="expenses">
-          <GroupExpenses expenses={groupExpenses} onAdd={() => openAdd(group.id)} />
-        </TabsContent>
-        <TabsContent value="balances">
+      <LedgerTabs
+        label="Group view"
+        count={groupExpenses.length}
+        expenses={
+          <LedgerExpenses
+            expenses={groupExpenses}
+            onAdd={() => openAdd(group.id)}
+            emptyDescription="Add the first shared expense for this group."
+          />
+        }
+        balances={
           <GroupBalances
             groupId={group.id}
             myId={myId}
@@ -86,8 +81,8 @@ function GroupDetail({ group }: Readonly<{ group: Group }>) {
             nameOf={nameOf}
             onSettle={settle}
           />
-        </TabsContent>
-      </Tabs>
+        }
+      />
     </div>
   );
 }

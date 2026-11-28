@@ -67,7 +67,9 @@ function SettlementRow({ expense, detail, className }: RowProps) {
   const openDetail = useUI((s) => s.openDetail);
   const myId = useMyId();
   const nameOf = useNameOf();
-  const title = `${nameOf(expense.paidBy)} paid ${nameOf(expense.splits[0]?.personId ?? "")}`;
+  const payee = expense.splits[0]?.personId ?? "";
+  // "You" leads a sentence; as the one being paid it's "you".
+  const title = `${nameOf(expense.paidBy)} paid ${payee === myId ? "you" : nameOf(payee)}`;
 
   return (
     <Button variant="ghost" onClick={() => openDetail(expense.id)} className={cn(ROW, className)}>
