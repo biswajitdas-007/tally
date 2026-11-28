@@ -1,8 +1,9 @@
 /* Tally service worker — offline shell + runtime caching + push. */
-const VERSION = "tally-v2";
+const VERSION = "tally-v3";
 const STATIC_CACHE = `${VERSION}-static`;
 const RUNTIME_CACHE = `${VERSION}-runtime`;
-const OFFLINE_URL = "/offline";
+// A static, self-contained page (no JS or chunks), so it renders with the network gone.
+const OFFLINE_URL = "/offline.html";
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
