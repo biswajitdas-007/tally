@@ -17,31 +17,31 @@ function lift(name: string): string {
 const RUNTIME = "runtime";
 type Req = string | { url: string };
 
+type MatchOptions = { ignoreSearch?: boolean };
+
+/** A cache key the way Cache Storage compares requests: path plus query, or path alone with ignoreSearch. */
+function cacheKey(req: Req, opts?: MatchOptions): string {
+  const url = new URL(typeof req === "string" ? req : req.url, "https://tally.test");
+  return opts?.ignoreSearch ? url.pathname : url.pathname + url.search;
+}
+
+function findIn(store: Map<string, Response>, req: Req, opts?: MatchOptions): Response | undefined {
+  const wanted = cacheKey(req, opts);
+  return [...store].find(([k]) => cacheKey(k, opts) === wanted)?.[1];
+}
+
 /** A stand-in for the Cache Storage API: a static and a runtime cache, searched in that order like the real one. */
 function fakeCaches(entries: { static?: Record<string, Response>; runtime?: Record<string, Response> }) {
   const stores = new Map<string, Map<string, Response>>([
     ["static", new Map(Object.entries(entries.static ?? {}))],
     [RUNTIME, new Map(Object.entries(entries.runtime ?? {}))],
   ]);
-  const key = (req: Req, ignoreSearch?: boolean) => {
-    const url = new URL(typeof req === "string" ? req : req.url, "https://tally.test");
-    return url.pathname + (ignoreSearch ? "" : url.search);
-  };
-  const find = (store: Map<string, Response>, req: Req, opts?: { ignoreSearch?: boolean }) => {
-    for (const [k, res] of store) if (key(k, opts?.ignoreSearch) === key(req, opts?.ignoreSearch)) return res;
-    return undefined;
-  };
   return {
     open: async (name: string) => ({
-      match: async (req: Req, opts?: { ignoreSearch?: boolean }) => find(stores.get(name) ?? new Map(), req, opts),
+      match: async (req: Req, opts?: MatchOptions) => findIn(stores.get(name) ?? new Map(), req, opts),
     }),
-    match: async (req: Req, opts?: { ignoreSearch?: boolean }) => {
-      for (const store of stores.values()) {
-        const hit = find(store, req, opts);
-        if (hit) return hit;
-      }
-      return undefined;
-    },
+    match: async (req: Req, opts?: MatchOptions) =>
+      [...stores.values()].map((store) => findIn(store, req, opts)).find(Boolean),
   };
 }
 

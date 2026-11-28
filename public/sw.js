@@ -90,29 +90,34 @@ function fetchAndRemember(event, request, keep) {
   return network;
 }
 
+/** Same-origin GETs, except API calls: data must always come fresh from the server. */
+function isCacheable(request) {
+  const url = new URL(request.url);
+  return request.method === "GET" && url.origin === self.location.origin && !url.pathname.startsWith("/api/");
+}
+
+/**
+ * Pages: network-first. Offline, a cached copy only if it can render, else the
+ * offline page. Only pages that loaded are kept: a cached error page would be
+ * served offline as if it were real.
+ */
+function respondToNavigation(event, request) {
+  const offline = async () => (await renderableFromCache(request)) || (await caches.match(OFFLINE_URL));
+  event.respondWith(fetchAndRemember(event, request, (res) => res.ok).catch(offline));
+}
+
+/** Everything else (scripts, styles, images, route data): stale-while-revalidate. */
+function respondToAsset(event, request) {
+  const network = fetchAndRemember(event, request, (res) => res.status === 200);
+  const fromCache = caches.match(request, assetLookup(request.url));
+  event.respondWith(fromCache.then((cached) => cached || network.catch(() => undefined)));
+}
+
 self.addEventListener("fetch", (event) => {
   const { request } = event;
-  if (request.method !== "GET" || new URL(request.url).origin !== self.location.origin) return;
-
-  // Never cache API calls — data must always be fresh from the server.
-  if (new URL(request.url).pathname.startsWith("/api/")) return;
-
-  // Navigations: network-first; offline, a cached copy only if it can render, else the offline page.
-  if (request.mode === "navigate") {
-    // Only keep pages that loaded: a cached error page would be served offline as if it were real.
-    event.respondWith(
-      fetchAndRemember(event, request, (res) => res.ok).catch(
-        async () => (await renderableFromCache(request)) || (await caches.match(OFFLINE_URL)),
-      ),
-    );
-    return;
-  }
-
-  // Static assets: stale-while-revalidate.
-  const network = fetchAndRemember(event, request, (res) => res.status === 200);
-  event.respondWith(
-    caches.match(request, assetLookup(request.url)).then((cached) => cached || network.catch(() => undefined)),
-  );
+  if (!isCacheable(request)) return;
+  if (request.mode === "navigate") respondToNavigation(event, request);
+  else respondToAsset(event, request);
 });
 
 /* Web Push (works once VAPID keys + a push service are configured). */
