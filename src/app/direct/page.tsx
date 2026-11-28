@@ -11,7 +11,7 @@ import { ExpenseRow } from "@/components/features/expense-row";
 import { PersonBalanceRow } from "@/components/features/person-balance-row";
 import { useStore, useMyId } from "@/store/useStore";
 import { useUI } from "@/store/useUI";
-import { memberNet, mySettleRows } from "@/lib/balances";
+import { directRows, memberNet } from "@/lib/balances";
 import { formatINR } from "@/lib/utils";
 
 export default function DirectPage() {
@@ -25,7 +25,7 @@ export default function DirectPage() {
     [expenses],
   );
   const myNet = useMemo(() => memberNet(directExpenses).get(myId) ?? 0, [directExpenses, myId]);
-  const myBalances = useMemo(() => mySettleRows(directExpenses, myId), [directExpenses, myId]);
+  const myBalances = useMemo(() => directRows(directExpenses, myId), [directExpenses, myId]);
 
   return (
     <div className="flex flex-col gap-5">
