@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isValidVpa, upiPayUri } from "./upi";
+import { canSaveUpi, isValidVpa, upiPayUri } from "./upi";
 
 const params = (uri: string) => Object.fromEntries(new URLSearchParams(uri.split("?")[1]));
 
@@ -77,5 +77,22 @@ describe("upiPayUri", () => {
     expect(uri).not.toContain("pn=");
     expect(uri).not.toContain("tn=");
     expect(params(uri)).toEqual({ pa: "me@ybl", cu: "INR" });
+  });
+});
+
+describe("canSaveUpi", () => {
+  it("saves a new valid UPI ID, ignoring surrounding spaces", () => {
+    expect(canSaveUpi("  me@okaxis ", "")).toBe(true);
+    expect(canSaveUpi("me@okaxis", "old@ybl")).toBe(true);
+  });
+
+  it("lets you clear it", () => {
+    expect(canSaveUpi("   ", "old@ybl")).toBe(true);
+  });
+
+  it("won't save something unchanged or invalid", () => {
+    expect(canSaveUpi(" old@ybl ", "old@ybl")).toBe(false);
+    expect(canSaveUpi("", "")).toBe(false);
+    expect(canSaveUpi("not a upi id", "")).toBe(false);
   });
 });
