@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canSaveUpi, isValidVpa, upiPayUri } from "./upi";
+import { canSaveUpi, isInvalidUpi, isValidVpa, upiPayUri } from "./upi";
 
 const params = (uri: string) => Object.fromEntries(new URLSearchParams(uri.split("?")[1]));
 
@@ -94,5 +94,13 @@ describe("canSaveUpi", () => {
     expect(canSaveUpi(" old@ybl ", "old@ybl")).toBe(false);
     expect(canSaveUpi("", "")).toBe(false);
     expect(canSaveUpi("not a upi id", "")).toBe(false);
+  });
+});
+
+describe("isInvalidUpi", () => {
+  it("flags only something typed that isn't a UPI ID", () => {
+    expect(isInvalidUpi("name@")).toBe(true);
+    expect(isInvalidUpi(" name@okaxis ")).toBe(false);
+    expect(isInvalidUpi("   ")).toBe(false);
   });
 });
