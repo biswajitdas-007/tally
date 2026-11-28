@@ -13,14 +13,17 @@ export function Segmented<T extends string>({
   onChange,
   options,
   className,
+  pill = false,
   "aria-label": ariaLabel,
-}: {
+}: Readonly<{
   value: T;
   onChange: (v: T) => void;
   options: { value: T; label: string }[];
   className?: string;
+  /** Fully rounded track and options (the v1 filter look). */
+  pill?: boolean;
   "aria-label"?: string;
-}) {
+}>) {
   return (
     <ToggleGroup
       variant="segment"
@@ -30,10 +33,14 @@ export function Segmented<T extends string>({
         if (picked !== undefined && picked !== value) onChange(picked);
       }}
       aria-label={ariaLabel}
-      className={cn("inline-flex gap-0.5 rounded-[14px] bg-surface-inset p-0.5", className)}
+      className={cn("inline-flex gap-0.5 rounded-[14px] bg-surface-inset p-0.5", pill && "rounded-full p-1", className)}
     >
       {options.map((opt) => (
-        <ToggleGroupItem key={opt.value} value={opt.value} className="flex-1 text-[0.8125rem]">
+        <ToggleGroupItem
+          key={opt.value}
+          value={opt.value}
+          className={cn("flex-1 text-[0.8125rem]", pill && "rounded-full font-bold")}
+        >
           {opt.label}
         </ToggleGroupItem>
       ))}

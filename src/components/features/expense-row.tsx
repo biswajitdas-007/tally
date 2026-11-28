@@ -6,8 +6,9 @@ import { Button } from "@/components/ui/button";
 import { useStore, useMyId } from "@/store/useStore";
 import { useUI } from "@/store/useUI";
 import { myShare } from "@/lib/balances";
+import { ledgerLabel, settlementSide } from "@/lib/activity";
 import { formatDate, formatINR, cn } from "@/lib/utils";
-import type { Expense } from "@/lib/types";
+import type { Expense, Group } from "@/lib/types";
 
 /** A list row: full-width, left-aligned, no button chrome. */
 const ROW =
@@ -42,17 +43,24 @@ function Amount({ value, label, tone }: Readonly<{ value: number; label: string;
 /** What the second line adds after "X paid ₹Y": the group, the date, or nothing (under a day heading). */
 export type ExpenseRowDetail = "group" | "date" | "none";
 
-function settlementSub(date: string, mine: boolean, detail: ExpenseRowDetail): string {
-  const parts = detail === "none" ? ["Settlement"] : [formatDate(date), "Settlement"];
+/** Which ledger an expense is in, or its date when the row asks for that (or the group isn't known). */
+function whereLabel(expense: Expense, detail: ExpenseRowDetail, groupName?: string): string {
+  const ledger = detail === "group" ? ledgerLabel(expense, groupName) : null;
+  return ledger ?? formatDate(expense.date);
+}
+
+function settlementSub(expense: Expense, mine: boolean, detail: ExpenseRowDetail, groupName?: string): string {
+  const parts = detail === "none" ? ["Settlement"] : ["Settlement", whereLabel(expense, detail, groupName)];
   if (!mine) parts.push("tap to view");
   return parts.join(" · ");
 }
 
-function expenseSub(paid: string, detail: ExpenseRowDetail, date: string, groupName?: string): string {
+function expenseSub(paid: string, expense: Expense, detail: ExpenseRowDetail, groupName?: string): string {
   if (detail === "none") return paid;
-  const where = detail === "group" && groupName ? groupName : formatDate(date);
-  return `${paid} · ${where}`;
+  return `${paid} · ${whereLabel(expense, detail, groupName)}`;
 }
+
+const groupNameOf = (groups: Group[], expense: Expense) => groups.find((g) => g.id === expense.groupId)?.name;
 
 /** First name for a person id, "You" for the current user. */
 function useNameOf() {
@@ -64,6 +72,7 @@ function useNameOf() {
 type RowProps = Readonly<{ expense: Expense; detail: ExpenseRowDetail; className?: string }>;
 
 function SettlementRow({ expense, detail, className }: RowProps) {
+  const groups = useStore((s) => s.groups);
   const openDetail = useUI((s) => s.openDetail);
   const myId = useMyId();
   const nameOf = useNameOf();
@@ -79,8 +88,8 @@ function SettlementRow({ expense, detail, className }: RowProps) {
       >
         <ArrowLeftRight className="size-5" strokeWidth={1.7} />
       </span>
-      <Lines title={title} sub={settlementSub(expense.date, expense.createdBy === myId, detail)} />
-      <Amount value={expense.amount} label="settled" />
+      <Lines title={title} sub={settlementSub(expense, expense.createdBy === myId, detail, groupNameOf(groups, expense))} />
+      <Amount value={expense.amount} label={settlementSide(expense, myId)} />
     </Button>
   );
 }
@@ -96,13 +105,13 @@ function SpendRow({ expense, detail, className }: RowProps) {
   const share = myShare(expense, myId ?? "");
   const impact = iPaid ? expense.amount - share : -share;
   const paid = `${nameOf(expense.paidBy)} paid ${formatINR(expense.amount)}`;
-  const groupName = groups.find((g) => g.id === expense.groupId)?.name;
+  const groupName = groupNameOf(groups, expense);
   const open = () => (expense.createdBy === myId ? openEdit(expense.id) : openDetail(expense.id));
 
   return (
     <Button variant="ghost" onClick={open} className={cn(ROW, className)}>
       <CategoryIcon category={expense.category} size={44} />
-      <Lines title={expense.description} sub={expenseSub(paid, detail, expense.date, groupName)} />
+      <Lines title={expense.description} sub={expenseSub(paid, expense, detail, groupName)} />
       <Amount
         value={Math.abs(impact)}
         label={iPaid ? "you lent" : "you borrowed"}
