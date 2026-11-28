@@ -83,6 +83,11 @@ describe("service worker: pageAssets", () => {
     expect(pageAssets(html)).toEqual(["/_next/static/chunks/a.js"]);
   });
 
+  it("leaves out a polyfill's path even if it's named again elsewhere", () => {
+    const html = `<script src="/_next/static/chunks/poly.js" noModule=""></script><link rel="preload" href="/_next/static/chunks/poly.js"/>`;
+    expect(pageAssets(html)).toEqual([]);
+  });
+
   it("keeps a real script whose path merely contains 'nomodule'", () => {
     expect(pageAssets(`<script src="/_next/static/chunks/nomodule-x.js"></script>`)).toEqual([
       "/_next/static/chunks/nomodule-x.js",
