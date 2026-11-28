@@ -2,7 +2,8 @@
 
 import type { Dispatch, SetStateAction } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { clampMonth, monthLabel } from "@/lib/months";
+import { Button } from "@/components/ui/button";
+import { clampMonth, monthKeyOf, monthLabel } from "@/lib/months";
 import { cn } from "@/lib/utils";
 
 /** Step back and forward through months. Never past the current one — there's
@@ -22,33 +23,37 @@ export function MonthNav({
   onChange: Dispatch<SetStateAction<Date>>;
   className?: string;
 }>) {
-  const key = `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, "0")}`;
-  const now = new Date();
-  const nowKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+  const key = monthKeyOf(value);
+  const atLatest = key >= monthKeyOf(new Date());
   const shift = (n: number) => onChange((d) => clampMonth(new Date(d.getFullYear(), d.getMonth() + n, 1)));
 
   return (
-    <div className={cn("flex items-center gap-1", className)}>
-      <button
-        type="button"
+    <div className={cn("flex items-center justify-between rounded-full bg-surface-2 p-1", className)}>
+      <Button
+        variant="secondary"
+        size="icon"
         onClick={() => shift(-1)}
-        className="flex h-9 w-9 items-center justify-center rounded-full text-text-2 transition-colors hover:bg-surface-inset"
         aria-label="Previous month"
+        className="rounded-full border-0"
       >
-        <ChevronLeft className="h-5 w-5" />
-      </button>
-      <span className="min-w-[6.5rem] text-center font-display text-[0.95rem] font-bold text-text sm:min-w-[8rem]">
+        <ChevronLeft className="size-5" strokeWidth={2} aria-hidden />
+      </Button>
+      {/* Announced when it changes, so stepping months by keyboard says where you are. */}
+      <span aria-live="polite" className="text-[0.9375rem] font-bold text-text">
         {monthLabel(key)}
       </span>
-      <button
-        type="button"
+      <Button
+        variant="secondary"
+        size="icon"
         onClick={() => shift(1)}
-        disabled={key >= nowKey}
-        className="flex h-9 w-9 items-center justify-center rounded-full text-text-2 transition-colors hover:bg-surface-inset disabled:opacity-30"
+        disabled={atLatest}
+        // Stepping forward onto the latest month disables this; keep focus on it rather than losing it.
+        focusableWhenDisabled
         aria-label="Next month"
+        className="rounded-full border-0 data-disabled:bg-transparent data-disabled:shadow-none"
       >
-        <ChevronRight className="h-5 w-5" />
-      </button>
+        <ChevronRight className="size-5" strokeWidth={2} aria-hidden />
+      </Button>
     </div>
   );
 }

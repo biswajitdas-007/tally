@@ -82,13 +82,29 @@ export function previewExpenses(now = new Date()): Expense[] {
   const goa = [ME, RIYA, KABIR, MEERA];
   const flat = [ME, RIYA, SANA];
   const dinners = [ME, KABIR, MEERA, SANA];
+  // Five earlier months of rent, each paid back the same month by both flatmates,
+  // so Insights has a trend to show without moving anyone's balance.
+  const earlier = [13170, 11200, 8600, 12400, 9800].flatMap((share, i) => {
+    const when = new Date(now.getFullYear(), now.getMonth() - (i + 1), 12);
+    const ago = Math.round((now.getTime() - when.getTime()) / 86_400_000);
+    const month = when.toLocaleDateString("en-IN", { month: "long" });
+    return [
+      expense("preview_flat", `${month} rent`, share * 3, "rent", RIYA, flat, ago),
+      settle("preview_flat", ME, RIYA, share, ago - 1),
+      settle("preview_flat", SANA, RIYA, share, ago - 1),
+    ];
+  });
+  const rentAgo = Math.min(3, now.getDate() - 1);
+  const thisMonth = now.toLocaleDateString("en-IN", { month: "long" });
   return [
+    ...earlier,
     expense("preview_goa", "Beach shack dinner", 3200, "food", ME, goa, 0),
     expense("preview_goa", "Scooter rental", 1600, "travel", KABIR, goa, 0),
     expense("preview_goa", "Flights BLR → GOI", 18400, "travel", ME, goa, 1),
     expense("preview_goa", "Sunscreen & snacks", 960, "shopping", RIYA, goa, 1),
     settle("preview_goa", MEERA, KABIR, 1150, 1),
-    expense("preview_flat", "November rent", 24600, "rent", RIYA, flat, 3, { recurring: "monthly" }),
+    // Up to 3 days ago, but never before the 1st, so it stays this month's rent.
+    expense("preview_flat", `${thisMonth} rent`, 24600, "rent", RIYA, flat, rentAgo, { recurring: "monthly" }),
     expense("preview_flat", "Electricity bill", 2850, "bills", SANA, flat, 6),
     expense("preview_flat", "Groceries", 1890, "grocery", ME, flat, 9),
     expense("preview_dinners", "Ramen night", 2400, "food", KABIR, dinners, 4),
